@@ -22,10 +22,10 @@ WORKDIR /app
 # out. This layer is cached until pyproject.toml or uv.lock change; the cache
 # mount keeps downloads across builds even then. `RUN --mount` needs BuildKit
 # (the default in Docker Engine 23+ and Docker Desktop; Podman supports it too).
-RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-install-project
+# julio/deploy: Railway rejects cache mounts without its own id, so the lock
+# files are copied instead (builder stage only; the runtime image is unchanged).
+COPY uv.lock pyproject.toml ./
+RUN uv sync --locked --no-install-project
 
 # The runtime image: the environment and the code, no compiler, no uv.
 FROM python:3.14-slim
