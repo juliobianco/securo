@@ -462,4 +462,14 @@ describe('CardSubscriptionsWidget', () => {
     renderWithProviders(<CardSubscriptionsWidget />)
     expect(await screen.findByText(t('cardRecurring.unconverted', { currencies: 'JPY' }))).toBeInTheDocument()
   })
+
+  it('still says which currencies were left out when no subscription is left to show', async () => {
+    api.recurring.cardDetected.mockResolvedValue({
+      workspace_id: 'w', currency: 'USD', installment_rows_left_out: 0, unconverted_currencies: ['JPY'],
+      active_subscriptions_monthly: '0', active_subscriptions_annual: '0', habits_annual: '0', items: [],
+    })
+    renderWithProviders(<CardSubscriptionsWidget />)
+    expect(await screen.findByText(t('cardRecurring.none'))).toBeInTheDocument()
+    expect(screen.getByText(t('cardRecurring.unconverted', { currencies: 'JPY' }))).toBeInTheDocument()
+  })
 })

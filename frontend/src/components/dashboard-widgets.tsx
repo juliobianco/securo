@@ -820,6 +820,13 @@ export function CardSubscriptionsWidget() {
   const total = active.reduce((sum, item) => sum + Number(item.monthly_cost), 0)
   const money = (value: number | string) => mask(formatCurrency(Number(value), data?.currency ?? 'BRL', locale))
 
+  // Said under the total, or under "none" when every subscription was in a currency left out.
+  const unconverted = data && data.unconverted_currencies.length > 0 && (
+    <p className="text-xs text-amber-600">
+      {t('cardRecurring.unconverted', { currencies: data.unconverted_currencies.join(', ') })}
+    </p>
+  )
+
   return (
     <WidgetCard title={t('cardRecurring.subscriptions')} action={<CardLink to="/recurring" label={t('widgets.viewAll')} />}>
       {isLoading ? (
@@ -827,15 +834,14 @@ export function CardSubscriptionsWidget() {
       ) : isError ? (
         <Failed onRetry={() => void refetch()} />
       ) : active.length === 0 ? (
-        <Empty>{t('cardRecurring.none')}</Empty>
+        <>
+          <Empty>{t('cardRecurring.none')}</Empty>
+          {unconverted}
+        </>
       ) : (
         <div className="flex flex-1 flex-col gap-3">
           <p className="text-2xl font-bold tabular-nums">{t('cardRecurring.perMonth', { amount: money(total) })}</p>
-          {data && data.unconverted_currencies.length > 0 && (
-            <p className="text-xs text-amber-600">
-              {t('cardRecurring.unconverted', { currencies: data.unconverted_currencies.join(', ') })}
-            </p>
-          )}
+          {unconverted}
           <ul className="space-y-1.5">
             {active.slice(0, CARD_SUBSCRIPTION_ROWS).map((item) => (
               <li key={item.key} data-testid="card-subscription-row" className="flex items-center justify-between gap-3 text-sm">
