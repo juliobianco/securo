@@ -182,14 +182,19 @@ export function SpendingDistributionWidget({ scope }: { scope: DashboardScope })
     enabled: !scope.noAccounts,
   })
   // The all-in amount, settled plus pending and recurring projections, as the
-  // spending-by-category widget shows it.
+  // spending-by-category widget shows it. The uncategorized bucket (no
+  // category id) is named in the reader's language, not the API's.
   const rows = useMemo(
     () =>
       (data ?? [])
-        .map((row) => ({ ...row, total: Number(row.projected_total ?? row.total) }))
+        .map((row) => ({
+          ...row,
+          category_name: row.category_id ? row.category_name : t('dashboard.uncategorized'),
+          total: Number(row.projected_total ?? row.total),
+        }))
         .filter((row) => row.total > 0)
         .sort((a, b) => b.total - a.total),
-    [data],
+    [data, t],
   )
   const total = rows.reduce((sum, row) => sum + row.total, 0)
   const top = rows.slice(0, 5)
@@ -826,6 +831,11 @@ export function CardSubscriptionsWidget() {
       ) : (
         <div className="flex flex-1 flex-col gap-3">
           <p className="text-2xl font-bold tabular-nums">{t('cardRecurring.perMonth', { amount: money(total) })}</p>
+          {data && data.unconverted_currencies.length > 0 && (
+            <p className="text-xs text-amber-600">
+              {t('cardRecurring.unconverted', { currencies: data.unconverted_currencies.join(', ') })}
+            </p>
+          )}
           <ul className="space-y-1.5">
             {active.slice(0, CARD_SUBSCRIPTION_ROWS).map((item) => (
               <li key={item.key} data-testid="card-subscription-row" className="flex items-center justify-between gap-3 text-sm">

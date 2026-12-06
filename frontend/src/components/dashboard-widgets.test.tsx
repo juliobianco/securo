@@ -109,6 +109,16 @@ describe('SpendingDistributionWidget', () => {
     expect(screen.queryByText('Nothing')).not.toBeInTheDocument()
   })
 
+  it('names the uncategorized bucket in the reader language, whatever the API calls it', async () => {
+    api.dashboard.spendingByCategory.mockResolvedValue([
+      { category_id: 'rent', category_name: 'Rent', category_icon: 'house', category_color: '#111111', total: 700, projected_total: 700, percentage: 0 },
+      { category_id: null, category_name: 'Sem categoria', category_icon: 'circle-help', category_color: '#6B7280', total: 300, projected_total: 300, percentage: 0 },
+    ])
+    renderWithProviders(<SpendingDistributionWidget scope={PAST} />)
+    expect(await screen.findByText(t('dashboard.uncategorized'))).toBeInTheDocument()
+    expect(screen.queryByText('Sem categoria')).not.toBeInTheDocument()
+  })
+
   it('loads nothing for a collection of wallets only, and says there is nothing', () => {
     renderWithProviders(<SpendingDistributionWidget scope={{ ...PAST, noAccounts: true }} />)
     expect(api.dashboard.spendingByCategory).not.toHaveBeenCalled()
@@ -441,5 +451,15 @@ describe('CardSubscriptionsWidget', () => {
       `SPOTIFY${usd(30)}`, `NETFLIX${usd(20)}`,
     ])
     localStorage.clear()
+  })
+
+  it('says which currencies were left out of the total, like the recurring page', async () => {
+    api.recurring.cardDetected.mockResolvedValue({
+      workspace_id: 'w', currency: 'USD', installment_rows_left_out: 0, unconverted_currencies: ['JPY'],
+      active_subscriptions_monthly: '0', active_subscriptions_annual: '0', habits_annual: '0',
+      items: [item('netflix', '20')],
+    })
+    renderWithProviders(<CardSubscriptionsWidget />)
+    expect(await screen.findByText(t('cardRecurring.unconverted', { currencies: 'JPY' }))).toBeInTheDocument()
   })
 })

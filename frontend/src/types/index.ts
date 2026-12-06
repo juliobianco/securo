@@ -200,6 +200,53 @@ export interface InvitationPreview {
   expires_at: string
 }
 
+export type OnboardingAudience = 'personal' | 'couple' | 'business'
+
+/** The first-run conversation's tree (GET /onboarding). Ids only: the words
+ *  live in the locale files under `onboardingChat`. */
+export interface OnboardingCatalog {
+  audiences: OnboardingAudience[]
+  intents: Record<OnboardingAudience, string[]>
+  branches: Record<string, Record<string, string[]>>
+  max_intents: number
+}
+
+export interface OnboardingAnswers {
+  audience: OnboardingAudience
+  intents: string[]
+  branch: Record<string, string>
+  /** Where their numbers come from: the destination picked last. */
+  numbers?: 'accounts' | 'import' | 'dashboard'
+}
+
+export interface OnboardingState {
+  catalog: OnboardingCatalog
+  answers: (Partial<OnboardingAnswers> & { skipped?: boolean; moved_to?: string }) | null
+  can_open_business: boolean
+  assistant: boolean
+}
+
+export type OnboardingFinding =
+  | { kind: 'top_category'; month: string; category: string; amount: number; share: number; next_category?: string; ratio?: number; currency: string }
+  | { kind: 'reserve'; average_expenses: number; months: number; target: number; covered: number; currency: string }
+  | { kind: 'subscriptions'; count: number; monthly: number; currency: string }
+
+export interface OnboardingDiscovery {
+  intent: string | null
+  state: 'no_data' | 'with_data'
+  finding: OnboardingFinding | null
+}
+
+/** Which first steps a workspace has already taken (GET /dashboard/getting-started). */
+export interface GettingStartedProgress {
+  accounts: boolean
+  transactions: boolean
+  bank_connection: boolean
+  budget: boolean
+  goal: boolean
+  shared: boolean
+}
+
 export interface UserPreferences {
   language?: string
   date_format?: string
@@ -208,6 +255,9 @@ export interface UserPreferences {
   onboarding_completed?: boolean
   /** The first access confirmed the language and theme. */
   first_access_confirmed?: boolean
+  /** The first steps card on the dashboard: shown while active, gone once
+   *  hidden or finished. Only set for accounts that went through the welcome. */
+  getting_started?: 'active' | 'hidden' | 'done'
   /** Saved portfolio-performance selections, keyed by workspace id. */
   performance_views?: Record<string, SavedPerformanceView[]>
 }
@@ -1005,6 +1055,12 @@ export interface PluginCodeConsent {
   drops_code?: boolean
   /** Bank connections the change ends: their accounts stay, as manual ones. */
   unlinks?: number
+  /** MCP servers the agents would call, and on which host (ADR 0069). */
+  mcp_servers?: { key: string; name: Record<string, string>; host: string }[] | null
+  /** False when the plugin only describes MCP servers: nothing of it runs. */
+  runs_code?: boolean
+  /** On an update: MCP servers the new version no longer brings. */
+  removed_mcp_servers?: { key: string; name: Record<string, string>; host: string }[] | null
 }
 
 export interface PluginCatalogEntry {
@@ -1174,6 +1230,8 @@ export interface PluginContents {
     actions: { op: string; value?: string | boolean | null; category: PluginRef | null }[]
   }[]
   integrations?: PluginIntegration[]
+  /** MCP servers for the agents (ADR 0069): described, nothing runs. */
+  mcp_servers?: { key: string; name: Record<string, string>; description: Record<string, string> | null; host: string }[]
   network?: PluginHost[]
   api_scopes?: PluginScope[]
   themes?: PluginTheme[]
@@ -1444,6 +1502,8 @@ export interface CardRecurringItem {
   last_amount: string
   monthly_cost: string
   annual_cost: string
+  /** A subscription whose bill varies: monthly_cost is its average. */
+  amount_varies: boolean
   currency: string
   is_active: boolean
 }
@@ -1755,6 +1815,8 @@ export interface Asset {
   purchase_price: number | null
   sell_date: string | null
   sell_price: number | null
+  // True once sell_date has come; a sale dated later leaves the holding held until then.
+  is_sold: boolean
   growth_type: string | null
   growth_rate: number | null
   growth_frequency: string | null
@@ -1885,11 +1947,34 @@ export interface MarketSymbolQuote {
   quote_type: string | null
 }
 
+export type BenchmarkProvider = 'yahoo' | 'b3' | 'custom'
+
 export interface BenchmarkMatch {
   symbol: string
   name: string
   exchange: string | null
+  provider: BenchmarkProvider
+}
+
+export interface CustomBenchmarkComponent {
   provider: 'yahoo' | 'b3'
+  symbol: string
+  name: string
+  exchange: string | null
+  weight: number
+}
+
+export interface CustomBenchmark {
+  id: string
+  name: string
+  components: CustomBenchmarkComponent[]
+}
+
+export type CustomBenchmarkComponentInput = CustomBenchmarkComponent
+
+export interface CustomBenchmarkInput {
+  name: string
+  components: CustomBenchmarkComponentInput[]
 }
 
 export type PortfolioPerformancePeriod = '3m' | '6m' | 'ytd' | '1y' | '3y' | '5y'
@@ -1931,7 +2016,7 @@ export interface PortfolioRisk {
 export interface BenchmarkPerformance {
   key: string
   symbol: string
-  provider: 'yahoo' | 'b3'
+  provider: BenchmarkProvider
   benchmark_return: number | null
   excess_return: number | null
   source_error?: 'unavailable' | 'rate_limited' | 'no_data' | 'no_fx_rate' | null
@@ -2021,6 +2106,7 @@ export interface Goal {
   name: string
   target_amount: number
   current_amount: number
+  initial_amount?: number
   currency: string
   target_amount_primary: number | null
   current_amount_primary: number | null
@@ -2037,6 +2123,8 @@ export interface Goal {
   created_at: string
   updated_at: string
   percentage: number
+  remaining_amount?: number
+  is_debt_payoff?: boolean
   monthly_contribution: number | null
   on_track: 'ahead' | 'on_track' | 'behind' | 'overdue' | 'achieved' | null
   account_name: string | null
@@ -2049,12 +2137,15 @@ export interface GoalSummary {
   name: string
   target_amount: number
   current_amount: number
+  initial_amount?: number
   currency: string
   target_date: string | null
   status: string
   icon: string | null
   color: string | null
   percentage: number
+  remaining_amount?: number
+  is_debt_payoff?: boolean
   monthly_contribution: number | null
   on_track: string | null
 }
@@ -3003,6 +3094,7 @@ export type AppNotificationKind =
   | 'backup_failed'
   | 'quota_excess'
   | 'account_closing'
+  | 'agent_routine'
 
 export type QuotaCounter =
   | 'max_personal_workspaces'
@@ -3084,6 +3176,7 @@ export type AppNotification = {
       data: { effective_at: string; in_effect: boolean; sync_paused: boolean; counters: QuotaCounterExcess[] }
     }
   | { kind: 'account_closing'; data: { closing_on: string } }
+  | { kind: 'agent_routine'; data: { routine_id: string; run_id: string; agent_id: string; routine: string; title: string } }
 )
 
 export interface AppNotificationList {
