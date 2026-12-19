@@ -53,11 +53,11 @@ const base = {
   payment_due_day: 10,
 }
 
-function setup(card: typeof base & { statement_close_day: number | null }) {
+function setup(card: typeof base & { statement_close_day: number | null }, bills: unknown[] = []) {
   vi.clearAllMocks()
   vi.setSystemTime(new Date('2026-12-15T12:00:00'))
   api.accounts.get.mockResolvedValue(card)
-  api.accounts.bills.mockResolvedValue([])
+  api.accounts.bills.mockResolvedValue(bills)
   api.accounts.list.mockResolvedValue([card])
   api.accounts.summary.mockResolvedValue({
     opening_balance: 0, current_balance: -60, monthly_income: 0, monthly_expenses: 20,
@@ -81,6 +81,14 @@ describe('a credit card without a close day', () => {
 
   it('shows the cycle once the close day is set', async () => {
     setup({ ...base, statement_close_day: 30 })
+
+    expect((await screen.findAllByText(t('accounts.cycleSpending'))).length).toBeGreaterThan(0)
+    expect(screen.queryByText(t('accounts.cycleMissingHint'))).not.toBeInTheDocument()
+  })
+
+  it('keeps the cycle for a card that has bills, even when none is active for today', async () => {
+    const bill = (due_date: string) => ({ id: due_date, due_date, settlement: null })
+    setup({ ...base, statement_close_day: null }, [bill('2026-10-10'), bill('2026-11-10')])
 
     expect((await screen.findAllByText(t('accounts.cycleSpending'))).length).toBeGreaterThan(0)
     expect(screen.queryByText(t('accounts.cycleMissingHint'))).not.toBeInTheDocument()

@@ -339,10 +339,12 @@ export default function AccountDetailPage() {
     if (!billsAsc.length) return null
     return billsAsc.find(b => b.due_date === filterTo) ?? null
   }, [billsAsc, filterTo])
-  // A card with no close day and no bill to anchor on has no cycle: the window
+  // A card with no close day and no bills at all has no cycle: the window
   // falls back to "last month until today", which is not a statement, so the
-  // totals and chart for it would pass off a made-up period as a bill.
-  const cycleUnknown = isCreditCard && !account?.statement_close_day && !activeBill
+  // totals and chart for it would pass off a made-up period as a bill. Wait for
+  // the bills to load, and don't hide a card that has them just because none is
+  // active for the current window.
+  const cycleUnknown = isCreditCard && !account?.statement_close_day && !!bills && !billsAsc.length
   // True when the user is on the trailing in-progress cycle. Backend uses this
   // to exclude already-billed txs from the cycle window so they don't double-
   // count against the in-progress bar/total.
@@ -1257,7 +1259,7 @@ export default function AccountDetailPage() {
             <button
               type="button"
               onClick={() => setCcSettingsOpen(true)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-500/30 transition-colors"
+              className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[44px] sm:min-h-0 rounded-lg text-xs font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-500/30 transition-colors"
             >
               <HelpCircle className="h-3.5 w-3.5" />
               {t('accounts.cycleMissing')}
